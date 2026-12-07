@@ -1,0 +1,3 @@
+02:23:26 [worker a-stall] registered with caps=['http1'] [STALL MODE: never submits results]
+02:23:28 [worker a-stall] picked round 4 test t-stall side=client adapter=http1 ttl=7.79s
+02:23:28 [worker a-stall] STALL: withholding result and not renewing; lease will expire

@@ -1,0 +1,10 @@
+02:23:11 [worker w2] registered with caps=['http1', 'http2']
+02:23:12 [worker w2] picked round 1 test t-a side=server adapter=http1 ttl=7.73s
+02:23:14 [worker w2] submitted server observation for test t-a (completed=True) -> free for next task
+02:23:14 [worker w2] picked round 2 test t-b side=server adapter=http2 ttl=8.0s
+02:23:16 [worker w2] submitted server observation for test t-b (completed=False) -> free for next task
+02:23:24 [worker w2] picked round 3 test T-aged side=client adapter=http2 ttl=7.99s
+02:23:26 [worker w2] submitted client observation for test T-aged (completed=True) -> free for next task
+02:23:36 [worker w2] picked round 5 test t-stall side=server adapter=http1 ttl=7.99s
+02:23:38 [worker w2] submitted server observation for test t-stall (completed=False) -> free for next task
+02:23:40 [worker w2] poll failed: <urlopen error [Errno 111] Connection refused>; retry in 1s

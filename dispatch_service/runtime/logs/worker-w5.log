@@ -1,0 +1,3 @@
+02:23:38 [worker w5] registered with caps=['quic']
+02:23:38 [worker w5] picked round 6 test t-restart side=server adapter=quic ttl=8.0s
+02:23:42 [worker w5] submitted server observation for test t-restart (completed=True) -> free for next task
