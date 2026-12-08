@@ -1,0 +1,7 @@
+06:34:18 [worker c-alive] registered with caps=['cr2']
+06:34:19 [worker c-alive] picked round 11 test c-restart side=client adapter=cr2 ttl=7.72s
+06:34:20 [worker c-alive] cancellation observed for assignment 21; aborting adapter now (t=1796711660.579)
+06:34:20 [worker c-alive] adapter aborted: round 11 terminated (voided or cancelled), abort adapter cr2/client
+06:34:20 [worker c-alive] cleanup confirmed for assignment 21 (t=1796711660.682) -> free for next task
+06:34:28 [worker c-alive] picked round 12 test c-final side=client adapter=cr2 ttl=7.72s
+06:34:33 [worker c-alive] submitted client observation for test c-final (completed=True) -> free for next task

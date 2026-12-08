@@ -11,6 +11,12 @@
    整轮作废（VOIDED），测试回到 WAITING 重新配对；已交结果端的进程直接释放。
 5. 最早入队的等待测试超过 aging_seconds 后进入“老化优先”：先为它凑齐一对
    （凑不齐时先预留能匹配的进程），其余空闲进程能配成的测试照常启动。
+6. 提交方可随时取消测试（WAITING / RUNNING 均可）：WAITING 直接进入 CANCELLED
+   终态且不再派工；RUNNING 则当前轮次置 CANCELLED，未提交端成为“待收尾分派”，
+   已提交的观测结果原样保留可查。取消与最后一份回执在同一写锁下竞争，先持久化
+   的终态为准。执行端观察到取消后须中止适配器并确认收尾（ack），确认前不得接新
+   任务；失联未确认端按原租约到期回收，旧续租不能延后回收（对 CANCELLED 轮次的
+   续租一律 409）。全部状态在 SQLite 事务内，重启后取消终态与待收尾分派原样恢复。
 """
 from __future__ import annotations
 
@@ -29,6 +35,9 @@ WAITING = "WAITING"
 RUNNING = "RUNNING"
 DONE = "DONE"
 VOIDED = "VOIDED"
+CANCELLED = "CANCELLED"
+# 测试可能进入的全部终态（终态后不再派工、不可再取消）
+TEST_TERMINAL = (DONE, CANCELLED)
 
 
 def now() -> float:
@@ -70,9 +79,19 @@ CREATE TABLE IF NOT EXISTS assignments (
     adapter     TEXT NOT NULL,
     lease_until REAL NOT NULL,
     submitted   INTEGER NOT NULL DEFAULT 0,
-    result      TEXT
+    result      TEXT,
+    cleanup_confirmed INTEGER NOT NULL DEFAULT 0  -- 取消后执行端确认收尾（ack）标记
 );
 """
+
+# 旧库（无 cleanup_confirmed 列）平滑迁移：列定义只能在 SCHEMA 之外补
+MIGRATIONS = (
+    (
+        "cleanup_confirmed",
+        "ALTER TABLE assignments ADD COLUMN cleanup_confirmed "
+        "INTEGER NOT NULL DEFAULT 0",
+    ),
+)
 
 
 class Store:
@@ -98,10 +117,27 @@ class Store:
         self.conn.execute("PRAGMA busy_timeout=5000")
         self.conn.execute("PRAGMA foreign_keys=ON")
         self.conn.executescript(SCHEMA)
+        self._migrate()
+
+    def _migrate(self):
+        """对旧版本数据库做幂等列迁移。"""
+        existing = {
+            r["name"] for r in self.conn.execute("PRAGMA table_info(assignments)")
+        }
+        for column, ddl in MIGRATIONS:
+            if column not in existing:
+                self.conn.execute(ddl)
+                log(f"[migrate] assignments.{column} added")
 
     # -- 基础工具 ---------------------------------------------------------- #
     def _idle_workers(self, cur):
-        """空闲 = 心跳未过期、不在冷却期、没有任何未完成轮次上的未提交任务。"""
+        """空闲 = 心跳未过期、不在冷却期、没有任何未完成任务或未确认的取消收尾。
+
+        阻塞集合包含两类分派：
+        - RUNNING 轮次上的未提交任务（正在执行）；
+        - CANCELLED 轮次上未提交且未确认收尾的分派（取消已生效，执行端必须先
+          ack 收尾，失联端则等租约到期被扫查回收），确认前不得接新任务。
+        """
         return cur.execute(
             """
             SELECT w.id, w.caps FROM workers w
@@ -112,11 +148,14 @@ class Store:
                   JOIN rounds r ON r.id = a.round_id
                   WHERE a.worker_id = w.id
                     AND a.submitted = 0
-                    AND r.status = ?
+                    AND (
+                        r.status = ?
+                        OR (r.status = ? AND a.cleanup_confirmed = 0)
+                    )
               )
             ORDER BY w.id
             """,
-            (now() - WORKER_TTL, now(), RUNNING),
+            (now() - WORKER_TTL, now(), RUNNING, CANCELLED),
         ).fetchall()
 
     @staticmethod
@@ -167,6 +206,34 @@ class Store:
                     )
                     log(f"[expire] round {row['round_id']} of test {row['test_id']} "
                         f"voided -> re-pairing; stuck workers cooled down")
+
+                # 1b) 取消回收：CANCELLED 轮次上未确认收尾的分派，其“原租约”到期
+                #     （旧续租对 CANCELLED 轮次一律被拒，lease_until 不会被延后），
+                #     按与作废相同的规则回收：确认收尾并把进程置入一个租约周期的冷却。
+                stale_cancelled = cur.execute(
+                    """
+                    SELECT a.id AS assignment_id, a.worker_id AS worker_id,
+                           a.round_id AS round_id, a.test_id AS test_id
+                    FROM assignments a
+                    JOIN rounds r ON r.id = a.round_id
+                    WHERE r.status = ? AND a.submitted = 0
+                      AND a.cleanup_confirmed = 0 AND a.lease_until <= ?
+                    """,
+                    (CANCELLED, ts),
+                ).fetchall()
+                for row in stale_cancelled:
+                    cur.execute(
+                        "UPDATE assignments SET cleanup_confirmed=1 WHERE id=?",
+                        (row["assignment_id"],),
+                    )
+                    cur.execute(
+                        "UPDATE workers SET cooldown_until=? WHERE id=?",
+                        (ts + lease_ttl, row["worker_id"]),
+                    )
+                    log(f"[cancel-reap] assignment {row['assignment_id']} round "
+                        f"{row['round_id']} test {row['test_id']}: worker "
+                        f"{row['worker_id']} never confirmed cleanup, lease expired "
+                        f"-> reaped and cooled down")
 
                 # 2) 派工
                 idle = self._idle_workers(cur)
@@ -296,7 +363,7 @@ class Store:
             )
             return cur.rowcount > 0
 
-    def poll(self, worker_id: str) -> dict | None:
+    def poll(self, worker_id: str) -> dict:
         with self.lock:
             row = self.conn.execute(
                 """SELECT a.* FROM assignments a
@@ -305,17 +372,32 @@ class Store:
                    ORDER BY a.id LIMIT 1""",
                 (worker_id, RUNNING),
             ).fetchone()
-            if row is None:
-                return None
-            return {
-                "assignment_id": row["id"],
-                "round_id": row["round_id"],
-                "test_id": row["test_id"],
-                "side": row["side"],
-                "adapter": row["adapter"],
-                "lease_until": row["lease_until"],
-                "ttl_remaining": round(row["lease_until"] - now(), 2),
-            }
+            task = None
+            if row is not None:
+                task = {
+                    "assignment_id": row["id"],
+                    "round_id": row["round_id"],
+                    "test_id": row["test_id"],
+                    "side": row["side"],
+                    "adapter": row["adapter"],
+                    "lease_until": row["lease_until"],
+                    "ttl_remaining": round(row["lease_until"] - now(), 2),
+                }
+            # 取消已生效、本进程尚未确认收尾的分派：执行端据此中止适配器并 ack。
+            # 与续租间隔无关，worker 以固定短周期轮询，保证取消后快速退出。
+            cancelled_rows = self.conn.execute(
+                """SELECT a.id AS assignment_id, a.round_id AS round_id,
+                          a.test_id AS test_id, a.side AS side, a.adapter AS adapter,
+                          a.lease_until AS lease_until
+                   FROM assignments a
+                   JOIN rounds r ON r.id = a.round_id
+                   WHERE a.worker_id=? AND a.submitted=0 AND a.cleanup_confirmed=0
+                     AND r.status=?
+                   ORDER BY a.id""",
+                (worker_id, CANCELLED),
+            ).fetchall()
+            cancelled = [dict(r) for r in cancelled_rows]
+            return {"task": task, "cancelled": cancelled}
 
     def renew(self, worker_id: str, assignment_id: int, lease_ttl: float) -> dict:
         with self.lock:
@@ -331,7 +413,11 @@ class Store:
                 if row is None:
                     raise LookupError("assignment not found")
                 if row["round_status"] != RUNNING or row["submitted"]:
-                    raise StateError(f"round no longer active (status={row['round_status']})")
+                    # CANCELLED 轮次的续租在此被拒：旧续租不能延后取消后的租约回收
+                    raise StateError(
+                        f"round no longer active (status={row['round_status']}), "
+                        f"renewal rejected"
+                    )
                 if row["lease_until"] <= now():
                     raise StateError("lease already expired")
                 new_until = now() + lease_ttl
@@ -405,6 +491,125 @@ class Store:
                 raise
         return {"round_id": round_id, "test_id": test_id, "completed": completed}
 
+    # -- 取消与收尾确认 ----------------------------------------------------- #
+    def cancel_test(self, test_id: str) -> dict:
+        """提交方取消测试。
+
+        - WAITING：直接进入 CANCELLED 终态，后台派工只认 WAITING，天然停止派工。
+        - RUNNING：测试与当前轮次同事务置 CANCELLED；未提交端成为待收尾分派，
+          已提交端的观测结果随 assignment 行原样保留，status 仍可查询。
+        - 已在终态（DONE / CANCELLED）：取消不覆盖既有终态。取消与最后一份回执
+          都在 self.lock + BEGIN IMMEDIATE 下串行化，先持久化的终态为准，
+          后到者在此收到 409（重复取消同一 CANCELLED 测试则幂等成功）。
+        """
+        with self.lock:
+            cur = self.conn.cursor()
+            cur.execute("BEGIN IMMEDIATE")
+            try:
+                test = cur.execute(
+                    "SELECT id, status FROM tests WHERE id=?", (test_id,)
+                ).fetchone()
+                if test is None:
+                    raise LookupError(f"test {test_id} not found")
+                status = test["status"]
+                if status == CANCELLED:
+                    cur.execute("COMMIT")
+                    return {"test_id": test_id, "status": CANCELLED,
+                            "round_id": None, "pending_cleanup": 0, "idempotent": True}
+                if status in TEST_TERMINAL:
+                    raise StateError(
+                        f"test {test_id} already in terminal state {status}; "
+                        f"the earlier terminal state is kept"
+                    )
+
+                ts = now()
+                if status == WAITING:
+                    cur.execute(
+                        "UPDATE tests SET status=?, completed_at=? WHERE id=? AND status=?",
+                        (CANCELLED, ts, test_id, WAITING),
+                    )
+                    cur.execute("COMMIT")
+                    log(f"[cancel] test {test_id} cancelled while WAITING "
+                        f"-> terminal CANCELLED, no further dispatch")
+                    return {"test_id": test_id, "status": CANCELLED,
+                            "round_id": None, "pending_cleanup": 0}
+
+                # RUNNING：终态化测试 + 当前轮次；未提交端留作待收尾分派
+                active = cur.execute(
+                    "SELECT id FROM rounds WHERE test_id=? AND status=? ORDER BY id DESC LIMIT 1",
+                    (test_id, RUNNING),
+                ).fetchone()
+                if active is None:
+                    # 防御：并发回执已把测试推到终态但 tests 行尚未刷新的极端情形
+                    cur.execute("ROLLBACK")
+                    raise StateError(
+                        f"test {test_id} no longer has an active round; "
+                        f"the earlier terminal state is kept"
+                    )
+                round_id = active["id"]
+                cur.execute(
+                    "UPDATE rounds SET status=?, completed_at=? WHERE id=? AND status=?",
+                    (CANCELLED, ts, round_id, RUNNING),
+                )
+                cur.execute(
+                    "UPDATE tests SET status=?, completed_at=? WHERE id=? AND status=?",
+                    (CANCELLED, ts, test_id, RUNNING),
+                )
+                pending = cur.execute(
+                    "SELECT COUNT(*) AS c FROM assignments "
+                    "WHERE round_id=? AND submitted=0 AND cleanup_confirmed=0",
+                    (round_id,),
+                ).fetchone()["c"]
+                cur.execute("COMMIT")
+                log(f"[cancel] test {test_id} round {round_id} cancelled while RUNNING "
+                    f"-> {pending} assignment(s) pending worker cleanup; "
+                    f"submitted observations retained")
+                return {"test_id": test_id, "status": CANCELLED,
+                        "round_id": round_id, "pending_cleanup": pending}
+            except BaseException:
+                if self.conn.in_transaction:
+                    cur.execute("ROLLBACK")
+                raise
+
+    def ack_cleanup(self, worker_id: str, assignment_id: int) -> dict:
+        """执行端确认已中止适配器、完成取消收尾；确认后该进程才可接新任务。
+
+        幂等：重复 ack、已提交端（无需收尾）、已被租约扫查回收的分派都返回成功。
+        """
+        with self.lock:
+            cur = self.conn.cursor()
+            cur.execute("BEGIN IMMEDIATE")
+            try:
+                row = cur.execute(
+                    """SELECT a.*, r.status AS round_status FROM assignments a
+                       JOIN rounds r ON r.id = a.round_id
+                       WHERE a.id=? AND a.worker_id=?""",
+                    (assignment_id, worker_id),
+                ).fetchone()
+                if row is None:
+                    raise LookupError("assignment not found")
+                already = bool(row["cleanup_confirmed"]) or bool(row["submitted"])
+                if not already:
+                    if row["round_status"] != CANCELLED:
+                        raise StateError(
+                            f"round {row['round_status']} is not cancelled; "
+                            f"cleanup ack not applicable"
+                        )
+                    cur.execute(
+                        "UPDATE assignments SET cleanup_confirmed=1 WHERE id=?",
+                        (assignment_id,),
+                    )
+                    log(f"[cancel-ack] worker {worker_id} confirmed cleanup for "
+                        f"assignment {assignment_id} round {row['round_id']} "
+                        f"test {row['test_id']} -> free for new tasks")
+                cur.execute("COMMIT")
+            except BaseException:
+                if self.conn.in_transaction:
+                    cur.execute("ROLLBACK")
+                raise
+        return {"assignment_id": assignment_id, "worker_id": worker_id,
+                "cleanup_confirmed": True}
+
     # -- 查询 -------------------------------------------------------------- #
     def get_test(self, test_id: str) -> dict | None:
         with self.lock:
@@ -421,7 +626,8 @@ class Store:
             for r in rounds:
                 rd = dict(r)
                 assigns = self.conn.execute(
-                    "SELECT id, worker_id, side, adapter, lease_until, submitted, result "
+                    "SELECT id, worker_id, side, adapter, lease_until, submitted, "
+                    "cleanup_confirmed, result "
                     "FROM assignments WHERE round_id=? ORDER BY side",
                     (r["id"],),
                 ).fetchall()
@@ -452,7 +658,7 @@ class Store:
                 w["alive"] = w["last_seen"] > now() - WORKER_TTL
                 w["in_cooldown"] = w["cooldown_until"] > now()
             counts = {}
-            for s in (WAITING, RUNNING, DONE, VOIDED):
+            for s in (WAITING, RUNNING, DONE, VOIDED, CANCELLED):
                 counts[s] = self.conn.execute(
                     "SELECT COUNT(*) c FROM tests WHERE status=?", (s,)
                 ).fetchone()["c"]
@@ -460,11 +666,22 @@ class Store:
                 "SELECT id, test_id, status, created_at, expires_at FROM rounds "
                 "WHERE status=? ORDER BY id", (RUNNING,)
             ).fetchall()]
+            cleanup_pending = [dict(r) for r in self.conn.execute(
+                """SELECT a.id AS assignment_id, a.round_id AS round_id,
+                          a.test_id AS test_id, a.worker_id AS worker_id,
+                          a.side AS side, a.lease_until AS lease_until
+                   FROM assignments a
+                   JOIN rounds r ON r.id = a.round_id
+                   WHERE r.status=? AND a.submitted=0 AND a.cleanup_confirmed=0
+                   ORDER BY a.id""",
+                (CANCELLED,),
+            ).fetchall()]
             return {
                 "now": now(),
                 "test_counts": counts,
                 "workers": workers,
                 "active_rounds": active,
+                "cleanup_pending": cleanup_pending,
             }
 
     def create_test(self, test_id: str, client_adapter: str, server_adapter: str) -> dict:
@@ -567,6 +784,21 @@ class Handler(BaseHTTPRequestHandler):
                 self.server.trigger_dispatch()
                 return self._send(201, out)
 
+            # POST /tests/{id}/cancel：提交方取消入口（排队中 / 运行中均可）
+            if path.startswith("/tests/") and path.endswith("/cancel"):
+                test_id = path[len("/tests/"):-len("/cancel")]
+                try:
+                    out = self.store.cancel_test(test_id)
+                except LookupError as exc:
+                    return self._send(404, {"error": str(exc)})
+                except StateError as exc:
+                    # 与回执竞争落败等：既有终态保持不变
+                    return self._send(409, {"error": str(exc)})
+                # 取消不触发派工（CANCELLED 不在 WAITING 队列中），仅唤醒扫查，
+                # 让待收尾回收计时尽快纳入后台循环
+                self.server.trigger_dispatch()
+                return self._send(200, out)
+
             if path == "/workers/register":
                 worker_id = body.get("worker_id")
                 caps = body.get("caps")
@@ -583,8 +815,21 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"ok": True})
 
             if path == "/workers/poll":
-                task = self.store.poll(body.get("worker_id", ""))
-                return self._send(200, {"task": task})
+                out = self.store.poll(body.get("worker_id", ""))
+                return self._send(200, out)
+
+            if path == "/workers/ack-cleanup":
+                try:
+                    out = self.store.ack_cleanup(
+                        body["worker_id"], int(body["assignment_id"])
+                    )
+                except LookupError as exc:
+                    return self._send(404, {"error": str(exc)})
+                except StateError as exc:
+                    return self._send(409, {"error": str(exc)})
+                # 收尾确认后该进程重新空闲，立即唤醒一次派工
+                self.server.trigger_dispatch()
+                return self._send(200, out)
 
             if path == "/workers/renew":
                 try:

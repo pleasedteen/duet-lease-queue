@@ -1,53 +1,82 @@
-02:23:10 coordinator listening on http://127.0.0.1:18080 (db=/workspace/dispatch_service/runtime/dispatch.db, journal=delete, lease_ttl=8.0s, aging=8.0s)
-02:23:12 [dispatch] round 1 test t-a client=w1(http1) server=w2(http1)
-02:23:14 [submit] worker w1 client result for round 1 test t-a
-02:23:14 [submit] worker w2 server result for round 1 test t-a
-02:23:14 [complete] round 1 test t-a both sides received
-02:23:14 [dispatch] round 2 test t-b client=w1(http1) server=w2(http2)
-02:23:16 [submit] worker w2 server result for round 2 test t-b
-02:23:16 [submit] worker w1 client result for round 2 test t-b
-02:23:16 [complete] round 2 test t-b both sides received
-02:23:20 [aging] test T-aged waited >= 8s, pairing it first
-02:23:20 [aging] reserving workers ['w2'] for aged test T-aged until its pair is complete
-02:23:21 [aging] test T-aged waited >= 8s, pairing it first
-02:23:21 [aging] reserving workers ['w2'] for aged test T-aged until its pair is complete
-02:23:21 [aging] test T-aged waited >= 8s, pairing it first
-02:23:21 [aging] reserving workers ['w2'] for aged test T-aged until its pair is complete
-02:23:21 [aging] test T-aged waited >= 8s, pairing it first
-02:23:21 [aging] reserving workers ['w2'] for aged test T-aged until its pair is complete
-02:23:22 [aging] test T-aged waited >= 8s, pairing it first
-02:23:22 [aging] reserving workers ['w2'] for aged test T-aged until its pair is complete
-02:23:22 [aging] test T-aged waited >= 8s, pairing it first
-02:23:22 [aging] reserving workers ['w2'] for aged test T-aged until its pair is complete
-02:23:22 [aging] test T-aged waited >= 8s, pairing it first
-02:23:22 [aging] reserving workers ['w2'] for aged test T-aged until its pair is complete
-02:23:23 [aging] test T-aged waited >= 8s, pairing it first
-02:23:23 [aging] reserving workers ['w2'] for aged test T-aged until its pair is complete
-02:23:23 [aging] test T-aged waited >= 8s, pairing it first
-02:23:23 [aging] reserving workers ['w2'] for aged test T-aged until its pair is complete
-02:23:23 [aging] test T-aged waited >= 8s, pairing it first
-02:23:23 [aging] reserving workers ['w2'] for aged test T-aged until its pair is complete
-02:23:23 [aging] test T-aged waited >= 8s, pairing it first
-02:23:23 [aging] reserving workers ['w2'] for aged test T-aged until its pair is complete
-02:23:24 [aging] test T-aged waited >= 8s, pairing it first
-02:23:24 [aging] reserving workers ['w2'] for aged test T-aged until its pair is complete
-02:23:24 [aging] test T-aged waited >= 8s, pairing it first
-02:23:24 [aging] reserving workers ['w2'] for aged test T-aged until its pair is complete
-02:23:24 [aging] test T-aged waited >= 8s, pairing it first
-02:23:24 [dispatch] round 3 test T-aged client=w2(http2) server=w3(http2)
-02:23:26 [submit] worker w3 server result for round 3 test T-aged
-02:23:26 [submit] worker w2 client result for round 3 test T-aged
-02:23:26 [complete] round 3 test T-aged both sides received
-02:23:27 [dispatch] round 4 test t-stall client=a-stall(http1) server=w1(http1)
-02:23:29 [submit] worker w1 server result for round 4 test t-stall
-02:23:36 [expire] round 4 of test t-stall voided -> re-pairing; stuck workers cooled down
-02:23:36 [aging] test t-stall waited >= 8s, pairing it first
-02:23:36 [dispatch] round 5 test t-stall client=w1(http1) server=w2(http1)
-02:23:38 [submit] worker w2 server result for round 5 test t-stall
-02:23:38 [submit] worker w1 client result for round 5 test t-stall
-02:23:38 [complete] round 5 test t-stall both sides received
-02:23:38 [dispatch] round 6 test t-restart client=w4(quic) server=w5(quic)
-02:23:40 [submit] worker w4 client result for round 6 test t-restart
-02:23:40 coordinator listening on http://127.0.0.1:18080 (db=/workspace/dispatch_service/runtime/dispatch.db, journal=delete, lease_ttl=8.0s, aging=8.0s)
-02:23:42 [submit] worker w5 server result for round 6 test t-restart
-02:23:42 [complete] round 6 test t-restart both sides received
+06:33:31 coordinator listening on http://127.0.0.1:18080 (db=/workspace/dispatch_service/runtime/dispatch.db, journal=delete, lease_ttl=8.0s, aging=8.0s)
+06:33:33 [dispatch] round 1 test t-a client=w1(http1) server=w2(http1)
+06:33:35 [submit] worker w2 server result for round 1 test t-a
+06:33:35 [submit] worker w1 client result for round 1 test t-a
+06:33:35 [complete] round 1 test t-a both sides received
+06:33:35 [dispatch] round 2 test t-b client=w1(http1) server=w2(http2)
+06:33:36 [submit] worker w1 client result for round 2 test t-b
+06:33:36 [submit] worker w2 server result for round 2 test t-b
+06:33:36 [complete] round 2 test t-b both sides received
+06:33:42 [aging] test T-aged waited >= 8s, pairing it first
+06:33:42 [aging] reserving workers ['w2'] for aged test T-aged until its pair is complete
+06:33:42 [aging] test T-aged waited >= 8s, pairing it first
+06:33:42 [aging] reserving workers ['w2'] for aged test T-aged until its pair is complete
+06:33:42 [aging] test T-aged waited >= 8s, pairing it first
+06:33:42 [aging] reserving workers ['w2'] for aged test T-aged until its pair is complete
+06:33:42 [aging] test T-aged waited >= 8s, pairing it first
+06:33:42 [aging] reserving workers ['w2'] for aged test T-aged until its pair is complete
+06:33:43 [aging] test T-aged waited >= 8s, pairing it first
+06:33:43 [aging] reserving workers ['w2'] for aged test T-aged until its pair is complete
+06:33:43 [aging] test T-aged waited >= 8s, pairing it first
+06:33:43 [aging] reserving workers ['w2'] for aged test T-aged until its pair is complete
+06:33:43 [aging] test T-aged waited >= 8s, pairing it first
+06:33:43 [aging] reserving workers ['w2'] for aged test T-aged until its pair is complete
+06:33:44 [aging] test T-aged waited >= 8s, pairing it first
+06:33:44 [aging] reserving workers ['w2'] for aged test T-aged until its pair is complete
+06:33:44 [aging] test T-aged waited >= 8s, pairing it first
+06:33:44 [aging] reserving workers ['w2'] for aged test T-aged until its pair is complete
+06:33:44 [aging] test T-aged waited >= 8s, pairing it first
+06:33:44 [dispatch] round 3 test T-aged client=w2(http2) server=w3(http2)
+06:33:45 [submit] worker w3 server result for round 3 test T-aged
+06:33:46 [submit] worker w2 client result for round 3 test T-aged
+06:33:46 [complete] round 3 test T-aged both sides received
+06:33:47 [dispatch] round 4 test t-stall client=a-stall(http1) server=w1(http1)
+06:33:48 [submit] worker w1 server result for round 4 test t-stall
+06:33:55 [expire] round 4 of test t-stall voided -> re-pairing; stuck workers cooled down
+06:33:55 [aging] test t-stall waited >= 8s, pairing it first
+06:33:55 [dispatch] round 5 test t-stall client=w1(http1) server=w2(http1)
+06:33:56 [submit] worker w1 client result for round 5 test t-stall
+06:33:56 [submit] worker w2 server result for round 5 test t-stall
+06:33:56 [complete] round 5 test t-stall both sides received
+06:33:57 [dispatch] round 6 test t-restart client=w4(quic) server=w5(quic)
+06:33:59 [submit] worker w4 client result for round 6 test t-restart
+06:33:59 coordinator listening on http://127.0.0.1:18080 (db=/workspace/dispatch_service/runtime/dispatch.db, journal=delete, lease_ttl=8.0s, aging=8.0s)
+06:34:01 [submit] worker w5 server result for round 6 test t-restart
+06:34:01 [complete] round 6 test t-restart both sides received
+06:34:03 [cancel] test c-wait1 cancelled while WAITING -> terminal CANCELLED, no further dispatch
+06:34:06 [dispatch] round 7 test c-run client=c1(cx2) server=c2(cx2)
+06:34:07 [cancel] test c-run round 7 cancelled while RUNNING -> 2 assignment(s) pending worker cleanup; submitted observations retained
+06:34:07 [cancel-ack] worker c1 confirmed cleanup for assignment 13 round 7 test c-run -> free for new tasks
+06:34:07 [cancel-ack] worker c2 confirmed cleanup for assignment 14 round 7 test c-run -> free for new tasks
+06:34:07 [dispatch] round 8 test c-next client=c1(cx2) server=c2(cx2)
+06:34:10 [aging] test c-wait2 waited >= 8s, pairing it first
+06:34:10 [aging] test c-wait2 waited >= 8s, pairing it first
+06:34:10 [aging] test c-wait2 waited >= 8s, pairing it first
+06:34:11 [aging] test c-wait2 waited >= 8s, pairing it first
+06:34:11 [aging] test c-wait2 waited >= 8s, pairing it first
+06:34:11 [aging] test c-wait2 waited >= 8s, pairing it first
+06:34:12 [aging] test c-wait2 waited >= 8s, pairing it first
+06:34:12 [aging] test c-wait2 waited >= 8s, pairing it first
+06:34:12 [submit] worker c1 client result for round 8 test c-next
+06:34:12 [submit] worker c2 server result for round 8 test c-next
+06:34:12 [complete] round 8 test c-next both sides received
+06:34:12 [aging] test c-wait2 waited >= 8s, pairing it first
+06:34:12 [aging] test c-wait2 waited >= 8s, pairing it first
+06:34:12 [cancel] test c-wait2 cancelled while WAITING -> terminal CANCELLED, no further dispatch
+06:34:14 [dispatch] round 9 test c-race-r client=c3(xr) server=c4(xr)
+06:34:15 [submit] worker c3 client result for round 9 test c-race-r
+06:34:15 [submit] worker c4 server result for round 9 test c-race-r
+06:34:15 [complete] round 9 test c-race-r both sides received
+06:34:16 [dispatch] round 10 test c-race-c client=c5(xc) server=c6(xc)
+06:34:17 [submit] worker c5 client result for round 10 test c-race-c
+06:34:18 [cancel] test c-race-c round 10 cancelled while RUNNING -> 1 assignment(s) pending worker cleanup; submitted observations retained
+06:34:18 [cancel-ack] worker c6 confirmed cleanup for assignment 20 round 10 test c-race-c -> free for new tasks
+06:34:19 [dispatch] round 11 test c-restart client=c-alive(cr2) server=c-gone(cr2)
+06:34:20 [cancel] test c-restart round 11 cancelled while RUNNING -> 2 assignment(s) pending worker cleanup; submitted observations retained
+06:34:20 coordinator listening on http://127.0.0.1:18080 (db=/workspace/dispatch_service/runtime/dispatch.db, journal=delete, lease_ttl=8.0s, aging=8.0s)
+06:34:20 [cancel-ack] worker c-alive confirmed cleanup for assignment 21 round 11 test c-restart -> free for new tasks
+06:34:27 [cancel-reap] assignment 22 round 11 test c-restart: worker c-gone never confirmed cleanup, lease expired -> reaped and cooled down
+06:34:28 [dispatch] round 12 test c-final client=c-alive(cr2) server=c-extra(cr2)
+06:34:29 [submit] worker c-extra server result for round 12 test c-final
+06:34:33 [submit] worker c-alive client result for round 12 test c-final
+06:34:33 [complete] round 12 test c-final both sides received

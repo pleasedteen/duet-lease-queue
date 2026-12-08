@@ -1,3 +1,5 @@
-02:23:26 [worker a-stall] registered with caps=['http1'] [STALL MODE: never submits results]
-02:23:28 [worker a-stall] picked round 4 test t-stall side=client adapter=http1 ttl=7.79s
-02:23:28 [worker a-stall] STALL: withholding result and not renewing; lease will expire
+06:33:46 [worker a-stall] registered with caps=['http1'] [STALL MODE: never submits results]
+06:33:47 [worker a-stall] picked round 4 test t-stall side=client adapter=http1 ttl=7.78s
+06:33:47 [worker a-stall] STALL: withholding result and not renewing; lease will expire unless the test is cancelled
+06:33:59 [worker a-stall] cancel watch poll failed (will retry): <urlopen error [Errno 111] Connection refused>
+06:34:20 [worker a-stall] poll failed: <urlopen error [Errno 111] Connection refused>; retry in 1s

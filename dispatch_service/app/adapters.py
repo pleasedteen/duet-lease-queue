@@ -9,7 +9,7 @@ import hashlib
 import platform
 import time
 
-# 全部可用的模拟协议适配器
+# 全部内置的模拟协议适配器
 ADAPTERS = ("http1", "http2", "quic")
 
 
@@ -18,16 +18,24 @@ def run_adapter(adapter: str, side: str, test_id: str, round_id: int,
                 stop_event=None) -> dict:
     """运行指定端的模拟适配器，返回该端的观测结果。
 
-    - runtime 模拟适配器执行耗时（秒），期间分段 sleep 以便轮次被作废时快速退出。
-    - stop_event 被置位表示租约已失效（轮次作废），抛出 RuntimeError 终止本端。
+    - runtime 模拟适配器执行耗时（秒），期间分段 sleep 以便轮次被作废或取消时
+      快速退出。
+    - stop_event 被置位表示轮次已终止（租约作废 VOIDED 或测试取消 CANCELLED），
+      抛出 RuntimeError 终止本端，具体终态由工作进程向协调器确认。
+    - 内置适配器为 ADAPTERS 中的 http1/http2/quic；其它非空名称按通用模拟
+      适配器执行（提交侧 CLI 仍有白名单校验，需 --allow-any-adapter 显式旁路，
+      供本地演练构造独占能力池），行为与内置适配器一致。
     """
-    if adapter not in ADAPTERS:
-        raise ValueError(f"unknown adapter: {adapter}")
+    if not isinstance(adapter, str) or not adapter:
+        raise ValueError(f"unknown adapter: {adapter!r}")
 
     deadline = time.time() + max(runtime, 0.05)
     while True:
         if stop_event is not None and stop_event.is_set():
-            raise RuntimeError(f"round {round_id} voided, abort adapter {adapter}/{side}")
+            raise RuntimeError(
+                f"round {round_id} terminated (voided or cancelled), "
+                f"abort adapter {adapter}/{side}"
+            )
         remaining = deadline - time.time()
         if remaining <= 0:
             break

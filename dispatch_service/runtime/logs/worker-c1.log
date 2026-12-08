@@ -1,0 +1,9 @@
+06:34:05 [worker c1] registered with caps=['cx2']
+06:34:06 [worker c1] picked round 7 test c-run side=client adapter=cx2 ttl=7.78s
+06:34:07 [worker c1] cancellation observed for assignment 13; aborting adapter now (t=1796711647.071)
+06:34:07 [worker c1] adapter aborted: round 7 terminated (voided or cancelled), abort adapter cx2/client
+06:34:07 [worker c1] cleanup confirmed for assignment 13 (t=1796711647.077) -> free for next task
+06:34:07 [worker c1] picked round 8 test c-next side=client adapter=cx2 ttl=7.9s
+06:34:12 [worker c1] submitted client observation for test c-next (completed=False) -> free for next task
+06:34:20 [worker c1] poll failed: <urlopen error [Errno 111] Connection refused>; retry in 1s
+06:34:20 [worker c1] heartbeat failed: <urlopen error [Errno 111] Connection refused>

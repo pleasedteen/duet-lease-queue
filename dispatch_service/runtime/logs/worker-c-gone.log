@@ -1,0 +1,2 @@
+06:34:18 [worker c-gone] registered with caps=['cr2']
+06:34:19 [worker c-gone] picked round 11 test c-restart side=server adapter=cr2 ttl=7.76s

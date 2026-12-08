@@ -1,3 +1,5 @@
-02:23:38 [worker w5] registered with caps=['quic']
-02:23:38 [worker w5] picked round 6 test t-restart side=server adapter=quic ttl=8.0s
-02:23:42 [worker w5] submitted server observation for test t-restart (completed=True) -> free for next task
+06:33:57 [worker w5] registered with caps=['quic']
+06:33:57 [worker w5] picked round 6 test t-restart side=server adapter=quic ttl=8.0s
+06:33:59 [worker w5] cancel watch poll failed (will retry): <urlopen error [Errno 111] Connection refused>
+06:34:01 [worker w5] submitted server observation for test t-restart (completed=True) -> free for next task
+06:34:20 [worker w5] poll failed: <urlopen error [Errno 111] Connection refused>; retry in 1s

@@ -1,0 +1,4 @@
+06:34:15 [worker c5] registered with caps=['xc'] [STALL MODE: never submits results]
+06:34:16 [worker c5] picked round 10 test c-race-c side=client adapter=xc ttl=7.82s
+06:34:17 [worker c5] STALL: withholding result and not renewing; lease will expire unless the test is cancelled
+06:34:20 [worker c5] cancel watch poll failed (will retry): <urlopen error [Errno 111] Connection refused>
